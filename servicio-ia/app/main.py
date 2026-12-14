@@ -79,7 +79,7 @@ def create_app():
                 # Cadena de credenciales estándar: rol de instancia EC2/IMDS.
                 # No hay claves estáticas, assume-role ni invocaciones de pago al arrancar.
                 state.runtime = boto3.client('sagemaker-runtime', region_name='us-east-1', config=Config(
-                    connect_timeout=1, read_timeout=5, retries={'total_max_attempts': 1},
+                    connect_timeout=2, read_timeout=25, retries={'total_max_attempts': 1},
                 ))
             elif state.backend == 'local':
                 directory = Path(os.environ.get('MODEL_DIR', Path(__file__).resolve().parents[1] / 'modelo'))
@@ -136,7 +136,10 @@ def create_app():
             return Resultado(intencion=intent, confianza=confidence, version_modelo=version,
                              latencia_ms=round((perf_counter() - inicio) * 1000, 3),
                              replica=os.getenv('HOSTNAME', 'local'))
-        except (BotoCoreError, ClientError, ValueError, TypeError, KeyError):
+        except (BotoCoreError, ClientError, ValueError, TypeError, KeyError) as error:
+            # Diagnóstico sin mensajes de usuario, secretos ni detalles de AWS.
+            code = error.response.get('Error', {}).get('Code', 'unknown') if isinstance(error, ClientError) else type(error).__name__
+            print(f'Inferencia: {type(error).__name__} code={code} elapsed_ms={(perf_counter()-inicio)*1000:.0f}', flush=True)
             raise HTTPException(status_code=503, detail='El clasificador está temporalmente indisponible')
 
     return application

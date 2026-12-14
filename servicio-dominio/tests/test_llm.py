@@ -94,3 +94,18 @@ def test_nvidia_rechaza_una_cita_sola():
         except ValueError:
             return
     raise AssertionError('Una cita sola no debe reemplazar la orientación inicial')
+
+
+@pytest.mark.parametrize('model', sorted(llm.DIRECT_MODELS))
+def test_nemotron_usa_respuesta_directa_no_streaming(model):
+    request = httpx.Request('POST', 'https://integrate.api.nvidia.com')
+    with patch.object(llm.httpx, 'post', return_value=httpx.Response(
+        200, request=request, json={'choices': [{'message': {'content': 'Reinicia el router.'}}]},
+    )) as post:
+        assert llm.generate('falla_conexion', 'test', model, Mock()) == 'Reinicia el router.'
+        payload = post.call_args.kwargs['json']
+        assert payload['model'] == model
+        assert payload['max_tokens'] == 128
+        assert payload['stream'] is False
+        assert payload['chat_template_kwargs'] == {'enable_thinking': False}
+        assert payload['messages'][1]['content'].startswith('Consulta: Mi conexión a internet falla.')

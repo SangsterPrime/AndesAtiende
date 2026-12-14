@@ -96,7 +96,7 @@ export function Chat({ online, phase, onPhaseChange }: { online: boolean; phase:
   return (
     <section id="conversacion" className="chat-panel" aria-label="Conversación con AndesAtiende">
       <header className="chat-header">
-        <div className="flex items-center gap-3"><span className="assistant-avatar"><Icon name="spark" /></span><div><h2>AndesAtiende</h2><p>Asistente de telecomunicaciones</p></div></div>
+        <div className="flex items-center gap-3"><img className="assistant-avatar brand-avatar" src="/andesatiende.svg" alt="" width={40} height={40} /><div><h2>AndesAtiende</h2><p>Asistente de telecomunicaciones</p></div></div>
         <span className="demo-tag">DEMO EP3</span>
       </header>
       <div className="chat-status" role="status"><span className={`status-dot ${phase}`} /><span>{phaseLabels[phase]}</span><span className="status-protocol">POST /api/chat</span></div>

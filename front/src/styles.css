@@ -24,7 +24,7 @@ button, a, textarea, summary, [tabindex] { outline-offset: 5px; }
 .brand-accent { font-weight: 400; color: #c1d5e7; }
 .brand-period { color: #5ddded; }
 .brand-mark { display: block; width: 40px; height: 40px; flex: 0 0 40px; }
-.brand-avatar { object-fit: contain; border: 0; background: transparent; }
+.assistant-avatar.brand-avatar { object-fit: contain; border: 0; background: transparent; }
 .header-caption, .eyebrow { font-size: 10px; letter-spacing: 2.1px; font-weight: 600; display: flex; align-items: center; gap: 10px; color: #99b5c9; }
 .tiny-dot, .eyebrow > span { width: 5px; height: 5px; border-radius: 50%; background: #5bdddf; }
 .header-link { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #aabed2; }
@@ -128,3 +128,5 @@ h1 .headline-accent { color: #6edeea; font-weight: 550; }
 .metrics-page dt,.hour-grid small { color:#a8bece; }
 .metrics-page label { max-width:100%; }
 .metrics-page input:focus-visible,.metrics-page button:focus-visible { outline:2px solid #67d6dd; outline-offset:3px; }
+
+@media (max-width: 480px) { .site-header { flex-wrap: wrap; gap: 8px 12px; padding-block: 14px; } .brand-mark { width: 34px; height: 34px; flex-basis: 34px; } .metrics-page form label { display: grid; gap: .4rem; } .metrics-page input { margin-left: 0; width: 100%; } }

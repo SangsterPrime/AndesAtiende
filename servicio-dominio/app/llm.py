@@ -4,6 +4,11 @@ import re
 
 import httpx
 
+DIRECT_MODELS = {
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'nvidia/nemotron-3.5-bolt-e4b',
+}
+
 FAQ = {
     'cambio_plan': ('FQ1035', 'Quiero cambiar de plan.',
                     'Ingresa al portal, sección Mi Plan, y selecciona Cambiar.'),
@@ -30,7 +35,9 @@ def generate(intent, key, model, sleep):
             'https://integrate.api.nvidia.com/v1/chat/completions',
             headers={'Authorization': f'Bearer {key}'},
             json={
-                'model': model, 'max_tokens': 384, 'temperature': 0,
+                'model': model, 'max_tokens': 128 if model in DIRECT_MODELS else 384,
+                'temperature': 0, 'stream': False,
+                **({'chat_template_kwargs': {'enable_thinking': False}} if model in DIRECT_MODELS else {}),
                 'messages': [
                     {'role': 'system', 'content': 'Da directamente al cliente una orientación breve en español. '
                                                   'Incluye los pasos concretos que permita la FAQ, sin título ni código de artículo. '

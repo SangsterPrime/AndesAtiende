@@ -1,15 +1,15 @@
-name: AndesAtiende EP2 - CI / GHCR
+name: AndesAtiende · build, test y deploy
 on:
   pull_request:
     branches: [dev, main]
   push:
     branches: [main]
-    tags: [ep2]
+    tags: [ep2, eft]
 permissions:
   contents: read
   packages: write
 jobs:
-  validar-y-publicar:
+  build:
     runs-on: ubuntu-24.04
     steps:
       - name: Descargar codigo
@@ -25,14 +25,8 @@ jobs:
           python -m pip install -r servicio-ia/requirements.txt -r servicio-dominio/requirements.txt -r scripts/aws/requirements.txt
       - name: Pipeline ETL - perfilar limpiar integrar
         run: python datos/preparar.py
-      - name: Test calidad de datos
-        run: python -m pytest -q datos/tests
       - name: Entrenar IA y quality gate macro F1 >= 0.85
         run: python servicio-ia/entrenar.py --min-f1 0.85
-      - name: Test de contrato IA
-        run: PYTHONPATH=servicio-ia python -m pytest -q servicio-ia/tests
-      - name: Test del servicio de dominio
-        run: PYTHONPATH=servicio-dominio python -m pytest -q servicio-dominio/tests
       - name: Etiquetas y nombre de owner en minuscula
         shell: bash
         run: |
@@ -60,11 +54,11 @@ jobs:
               *) folder="$service";;
             esac
             base="ghcr.io/${OWNER_LC}/andesatiende-${service}"
-            if [[ "$EVENT_NAME" == "push" && "$REF_NAME" == "ep2" ]]; then
+            if [[ "$EVENT_NAME" == "push" && ( "$REF_NAME" == "ep2" || "$REF_NAME" == "eft" ) ]]; then
               # El tag ep2 reutiliza EXACTAMENTE la imagen publicada por main.
               docker pull "${base}:sha-${SHA_SHORT}"
-              docker tag "${base}:sha-${SHA_SHORT}" "${base}:ep2"
-              docker push "${base}:ep2"
+              docker tag "${base}:sha-${SHA_SHORT}" "${base}:$REF_NAME"
+              docker push "${base}:$REF_NAME"
             else
               docker build --platform linux/amd64 -f "$folder/Dockerfile" \
                 --label "org.opencontainers.image.revision=${REVISION}" \
@@ -77,3 +71,71 @@ jobs:
               fi
             fi
           done
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      EFT_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Contratos, datos y modelo
+        run: |
+          python -m pip install -r requirements-train.txt -r servicio-ia/requirements.txt -r servicio-dominio/requirements.txt -r scripts/aws/requirements.txt
+          python datos/preparar.py
+          python servicio-ia/entrenar.py --min-f1 .85
+          python -m pytest -q datos/tests scripts/aws/tests
+          PYTHONPATH=servicio-ia python -m pytest -q servicio-ia/tests
+          PYTHONPATH=servicio-dominio python -m pytest -q servicio-dominio/tests
+      - name: Rate limiting con Nginx en loopback
+        run: python scripts/eft/test_gateway_rate.py
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    concurrency: deploy-andesatiende
+    environment: learner-lab
+    env:
+      EC2_HOST: ${{ vars.EC2_HOST }}
+      EC2_USER: ${{ vars.EC2_USER }}
+      EFT_ENV_FILE: ${{ vars.EFT_ENV_FILE }}
+      COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
+      CLOUDFRONT_URL: ${{ vars.CLOUDFRONT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Desplegar imágenes del commit en EC2
+        shell: bash
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          [[ "$EC2_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$EC2_USER" =~ ^[a-z][a-z0-9_-]*$ ]]
+          [[ "$EFT_ENV_FILE" =~ ^/[a-zA-Z0-9._/-]+$ && "$COMPOSE_PROJECT_NAME" =~ ^[a-z0-9_-]+$ ]]
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          target="$EC2_USER@$EC2_HOST"
+          dest="eft-releases/$GITHUB_SHA"
+          ssh "$target" "mkdir -p '$dest/scripts/eft'"
+          scp compose*.yaml "$target:$dest/"
+          scp scripts/eft/deploy.sh "$target:$dest/scripts/eft/"
+          ssh "$target" "cd '$dest' && EFT_ENV_FILE='$EFT_ENV_FILE' COMPOSE_PROJECT_NAME='$COMPOSE_PROJECT_NAME' bash scripts/eft/deploy.sh 'ghcr.io/${GITHUB_REPOSITORY_OWNER,,}' 'sha-${GITHUB_SHA:0:7}'"
+      - name: Verificar el acceso público cifrado
+        env:
+          EP3_API_KEY: ${{ secrets.EP3_API_KEY }}
+        run: |
+          [[ "$CLOUDFRONT_URL" == https://* ]]
+          python -m pip install httpx==0.28.1
+          python scripts/eft/smoke.py "$CLOUDFRONT_URL"

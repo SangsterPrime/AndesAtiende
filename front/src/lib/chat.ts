@@ -49,7 +49,7 @@ export async function sendChat(mensaje: string, signal?: AbortSignal): Promise<C
   const timeout = setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, 12_000)
+  }, 45_000)
 
   try {
     const response = await fetch('/api/chat', {

@@ -35,7 +35,12 @@ export function Metricas() {
   }
   const ms = (n: number | null) => n === null ? 'Sin muestras' : n.toFixed(1) + ' ms'
   return <main className="metrics-page">
-    <a href="/">← Volver al chat</a><h1>Métricas de atención</h1>
+    <header className="metrics-header">
+      <a className="brand" href="/" aria-label="AndesAtiende, inicio"><img className="brand-mark" src="/andesatiende.svg" alt="" width={40} height={40} /><span>andes<span className="brand-accent">atiende</span><span className="brand-period">.</span></span></a>
+      <a className="header-link" href="/">← Volver al chat</a>
+    </header>
+    <p className="metrics-kicker">OBSERVABILIDAD · EQUIPO 05</p>
+    <h1>Métricas de atención</h1>
     <form onSubmit={cargar}><label>Clave de prueba <input type="password" value={clave} autoComplete="off" required
       onChange={e => setClave(e.target.value)} /></label><button disabled={cargando}>{cargando ? 'Consultando…' : 'Actualizar'}</button></form>
     <p role="status">{estado}</p>

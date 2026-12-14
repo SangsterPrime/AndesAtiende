@@ -122,7 +122,7 @@ async def chat(payload:Mensaje,request:Request):
     mensaje=minimiza_pii(payload.mensaje.strip())
     # El gateway se encarga de elegir una réplica y del failover HTTP.
     try:
-        async with httpx.AsyncClient(timeout=8.0) as cliente:
+        async with httpx.AsyncClient(timeout=35.0) as cliente:
             r=await cliente.post(IA_URL,json={'mensaje':mensaje})
             r.raise_for_status()
             inferencia=Inferencia.model_validate(r.json())

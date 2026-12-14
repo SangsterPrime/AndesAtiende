@@ -43,7 +43,7 @@ def flow(monkeypatch, tmp_path):
     application = ia.create_app()
 
     def ia_client(**kwargs):
-        assert kwargs['timeout'] == 8.0
+        assert kwargs['timeout'] == 35.0
         return HTTP_CLIENT(transport=httpx.ASGITransport(app=application), **kwargs)
 
     monkeypatch.setattr(dominio.httpx, 'AsyncClient', ia_client)
@@ -219,7 +219,8 @@ def test_gateway_predict_no_evade_dominio():
     config = (ROOT / 'gateway/nginx.conf').read_text(encoding='utf-8')
     block = config.split('location = /api/predict {', 1)[1].split('}', 1)[0]
     assert 'proxy_pass http://dominio:8000/predict;' in block
-    assert 'proxy_read_timeout 10s;' in config
+    assert 'proxy_read_timeout 40s;' in config
+    assert 'proxy_read_timeout 30s;' in config
     assert 'EP3_API_KEY' not in block
     public, internal = config.split('# Solo red Docker interna.', 1)
     assert 'ia_pool' not in public.split('server {', 1)[1]

@@ -11,13 +11,13 @@ def comprobar(url):
         raise ValueError('Falta el protocolo de la URL')
     headers = {'X-API-Key': os.environ['EP3_API_KEY']}
     valid = {'mensaje': 'No tengo internet'}
-    with httpx.Client(base_url=url.rstrip('/'), timeout=30) as client:
+    with httpx.Client(base_url=url.rstrip('/'), timeout=50) as client:
         assert client.get('/api/health').status_code == 200
         assert client.post('/api/predict', json=valid).status_code == 401
         assert client.get('/api/metricas').status_code == 401
         assert client.post('/api/predict', headers=headers, json={}).status_code == 422
         response = client.post('/api/predict', headers=headers, json=valid)
-        assert response.status_code == 200, response.status_code
+        assert response.status_code == 200, (response.status_code, response.text[:300])
         result = response.json()
         assert result['version_modelo'] and result['intencion']
         stored = client.get('/api/predicciones/' + result['prediccion_id'], headers=headers)

@@ -1,6 +1,6 @@
 """Relay the PostgreSQL outbox through RabbitMQ and persist NVIDIA results."""
 import os
-from time import sleep
+from time import monotonic, sleep
 from uuid import UUID
 
 import httpx
@@ -8,6 +8,7 @@ import pika
 import psycopg
 
 from app.llm import generate
+from app.metricas import observar
 
 QUEUE = 'andesatiende.llm.v1'
 
@@ -29,6 +30,8 @@ def consume(db, body, key, model):
     except (httpx.HTTPError, KeyError, IndexError, TypeError, AttributeError, ValueError) as error:
         print(f'NVIDIA: {type(error).__name__}', flush=True)
         answer, status = None, 'degradada'
+    if os.getenv('EFT_METRICAS') == '1':
+        observar(db, 'llm', 'disponible' if status == 'lista' else 'error')
     db.execute(
         "UPDATE respuestas_llm SET estado=%s, respuesta=%s, completada=now() "
         "WHERE prediccion_id=%s AND estado='pendiente'",
@@ -49,7 +52,11 @@ def run():
                     channel = broker.channel()
                     channel.queue_declare(queue=QUEUE, durable=True)
                     channel.confirm_delivery()
+                    latido = 0
                     while True:
+                        if os.getenv('EFT_METRICAS') == '1' and monotonic() >= latido:
+                            observar(db, 'cola', 'disponible')
+                            latido = monotonic() + 15
                         delivery, _, body = channel.basic_get(QUEUE)
                         if delivery:
                             consume(db, body, key, model)

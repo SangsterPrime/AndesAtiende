@@ -1,0 +1,19 @@
+# Aplicar después de compose.ep3.yaml y compose.llm.yaml.
+services:
+  front:
+    image: ${REGISTRY_BASE:?}/andesatiende-front:${EFT_IMAGE_TAG:?}
+  dominio:
+    image: ${REGISTRY_BASE:?}/andesatiende-dominio:${EFT_IMAGE_TAG:?}
+  llm-worker:
+    image: ${REGISTRY_BASE:?}/andesatiende-dominio:${EFT_IMAGE_TAG:?}
+  carga:
+    image: ${REGISTRY_BASE:?}/andesatiende-carga:${EFT_IMAGE_TAG:?}
+  gateway:
+    image: ${REGISTRY_BASE:?}/andesatiende-gateway:${EFT_IMAGE_TAG:?}
+    # Caddy es el único ingreso HTTPS; conservar el binding local de EC2.
+    ports: !override
+      - "127.0.0.1:8080:8080"
+  ia-1:
+    image: ${REGISTRY_BASE:?}/andesatiende-ia:${EFT_IMAGE_TAG:?}
+  ia-2:
+    image: ${REGISTRY_BASE:?}/andesatiende-ia:${EFT_IMAGE_TAG:?}

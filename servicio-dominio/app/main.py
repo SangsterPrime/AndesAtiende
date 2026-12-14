@@ -10,6 +10,8 @@ import httpx
 import psycopg
 from app.funciones import minimiza_pii, RESPUESTAS
 from app.llm import FAQ, enabled
+from app import metricas
+from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, HTTPException, Request, Security
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
@@ -43,6 +45,21 @@ async def autenticar_antes_del_cuerpo(request:Request,call_next):
         return JSONResponse(status_code=401,content={'detail':'API key ausente o inválida'},
                             headers={'WWW-Authenticate':'APIKey'})
     return await call_next(request)
+
+
+@app.middleware('http')
+async def medir_trafico(request: Request, call_next):
+    ruta = request.url.path
+    if os.getenv('EFT_METRICAS') != '1' or ruta not in ('/predict', '/chat', '/conversacion') or request.method != 'POST':
+        return await call_next(request)
+    inicio = perf_counter()
+    codigo = 500
+    try:
+        respuesta = await call_next(request)
+        codigo = respuesta.status_code
+        return respuesta
+    finally:
+        await run_in_threadpool(metricas.registrar, DATABASE_URL, ruta, codigo, (perf_counter()-inicio)*1000)
 
 
 def autenticar(request:Request,key=Security(api_key_header)):
@@ -91,6 +108,8 @@ def health():
     try:
         with psycopg.connect(DATABASE_URL,connect_timeout=2) as db:
             db.execute('SELECT 1').fetchone()
+            if os.getenv('EFT_METRICAS') == '1':
+                return {'status':'ok', 'disponibilidad':metricas.dependencias(db)}
         return {'status':'ok'}
     except Exception:
         raise HTTPException(status_code=503,detail='BD no disponible')
@@ -108,6 +127,12 @@ async def chat(payload:Mensaje,request:Request):
             r.raise_for_status()
             inferencia=Inferencia.model_validate(r.json())
     except (httpx.HTTPError,ValueError):
+        if os.getenv('EFT_METRICAS') == '1':
+            try:
+                with psycopg.connect(DATABASE_URL, connect_timeout=2) as db:
+                    metricas.observar(db, 'inferencia', 'error')
+            except psycopg.Error:
+                pass
         # Falla controlada: no fabricamos una predicción que no existe.
         raise HTTPException(status_code=503,detail='El clasificador está temporalmente indisponible; solicita asistencia humana.')
     intent=inferencia.intencion
@@ -124,6 +149,8 @@ async def chat(payload:Mensaje,request:Request):
         with psycopg.connect(DATABASE_URL,connect_timeout=3) as db:
             db.execute('INSERT INTO predicciones (prediccion_id, entrada, resultado, confianza, version_modelo, fecha, derivada) VALUES (%s,%s,%s,%s,%s,%s,%s)',
                (prediccion_id,mensaje,intent,confianza,inferencia.version_modelo,datetime.now(timezone.utc),derivar))
+            if os.getenv('EFT_METRICAS') == '1':
+                metricas.observar(db, 'inferencia', 'disponible')
             if estado_llm:
                 db.execute(
                     'INSERT INTO respuestas_llm (prediccion_id,intencion,estado) VALUES (%s,%s,%s)',
@@ -199,3 +226,12 @@ def estadisticas():
             'intenciones':dict(intents),'pendientes':pending,
             'tasa_derivacion':referrals/conversations if conversations else 0,
             'tasa_degradada':degraded/conversations if conversations else 0}
+
+
+@app.get('/metricas', dependencies=[Security(autenticar)])
+def ver_metricas():
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as db:
+            return metricas.informe(db)
+    except psycopg.Error:
+        raise HTTPException(status_code=503, detail='Métricas temporalmente indisponibles')

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for tested AndesAtiende releases
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=45s
+Unit=andesatiende-deploy.service
+
+[Install]
+WantedBy=timers.target

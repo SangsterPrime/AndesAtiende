@@ -96,46 +96,37 @@ jobs:
           python -m pytest -q datos/tests scripts/aws/tests
           PYTHONPATH=servicio-ia python -m pytest -q servicio-ia/tests
           PYTHONPATH=servicio-dominio python -m pytest -q servicio-dominio/tests
+      - name: Validar automatización pull
+        run: |
+          python -m unittest discover -s scripts/eft -p 'test_pull_deploy.py'
+          bash -n scripts/eft/deploy.sh
       - name: Rate limiting con Nginx en loopback
         run: python scripts/eft/test_gateway_rate.py
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-24.04
+    timeout-minutes: 16
     concurrency: deploy-andesatiende
     environment: learner-lab
+    permissions:
+      contents: write
+      packages: read
     env:
-      EC2_HOST: ${{ vars.EC2_HOST }}
-      EC2_USER: ${{ vars.EC2_USER }}
-      EFT_ENV_FILE: ${{ vars.EFT_ENV_FILE }}
-      COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME }}
       CLOUDFRONT_URL: ${{ vars.CLOUDFRONT_URL }}
     steps:
       - uses: actions/checkout@v4
-      - name: Desplegar imágenes del commit en EC2
-        shell: bash
-        env:
-          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
-          [[ "$EC2_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$EC2_USER" =~ ^[a-z][a-z0-9_-]*$ ]]
-          [[ "$EFT_ENV_FILE" =~ ^/[a-zA-Z0-9._/-]+$ && "$COMPOSE_PROJECT_NAME" =~ ^[a-z0-9_-]+$ ]]
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          target="$EC2_USER@$EC2_HOST"
-          dest="eft-releases/$GITHUB_SHA"
-          ssh "$target" "mkdir -p '$dest/scripts/eft'"
-          scp compose*.yaml "$target:$dest/"
-          scp scripts/eft/deploy.sh "$target:$dest/scripts/eft/"
-          ssh "$target" "cd '$dest' && EFT_ENV_FILE='$EFT_ENV_FILE' COMPOSE_PROJECT_NAME='$COMPOSE_PROJECT_NAME' bash scripts/eft/deploy.sh 'ghcr.io/${GITHUB_REPOSITORY_OWNER,,}' 'sha-${GITHUB_SHA:0:7}'"
-      - name: Verificar el acceso público cifrado
+      - name: Login GHCR para resolver digests
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar aprobación de imágenes verificadas
+        run: python scripts/eft/publish_approval.py
+      - name: Esperar despliegue EC2 y verificar contratos HTTPS
         env:
           EP3_API_KEY: ${{ secrets.EP3_API_KEY }}
         run: |
-          [[ "$CLOUDFRONT_URL" == https://* ]]
           python -m pip install httpx==0.28.1
-          python scripts/eft/smoke.py "$CLOUDFRONT_URL"
+          python scripts/eft/wait_for_deploy.py "$CLOUDFRONT_URL"

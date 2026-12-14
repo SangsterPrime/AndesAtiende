@@ -23,7 +23,7 @@ def remote(monkeypatch, tmp_path):
         assert service == 'sagemaker-runtime'
         assert kwargs['region_name'] == 'us-east-1'
         assert set(kwargs) == {'region_name', 'config'}  # Sin claves estáticas.
-        assert kwargs['config'].read_timeout == 5
+        assert kwargs['config'].read_timeout == 25
         assert kwargs['config'].retries['total_max_attempts'] == 1
         return runtime
 
@@ -82,7 +82,7 @@ def test_sagemaker_rechaza_respuesta_invalida(remote, payload):
     assert 'intencion' not in result.json()
 
 
-@pytest.mark.parametrize('code', ['ModelNotReadyException', 'AccessDeniedException', 'ModelError'])
+@pytest.mark.parametrize('code', ['ModelNotReadyException', 'AccessDeniedException', 'ModelError', 'ThrottlingException'])
 def test_sagemaker_error_aws_controlado(remote, code):
     api, stub = remote
     stub.add_client_error('invoke_endpoint', code, 'Detalle AWS no debe exponerse', expected_params=expected())

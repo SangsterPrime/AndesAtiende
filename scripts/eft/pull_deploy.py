@@ -99,30 +99,34 @@ def reconcile():
         return
     manifest = validate(json.loads(get(f"{RAW}/{approval}/approved.json")))
     sha = manifest["commit"]
-    with tempfile.TemporaryDirectory(prefix=f"{sha[:12]}-", dir=PRIVATE) as work:
-        directory = Path(work)
-        for name in FILES:
-            path = directory / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(get(f"{RAW}/{sha}/{name}"))
-        (directory / "compose.approved.yaml").write_text(json.dumps(overlay(manifest)))
-        # Never keep an old success acknowledgement while changing containers.
-        attempted.write_text(approval)
+    main_ref = run("git", "ls-remote", GIT_URL, "refs/heads/main")
+    if not main_ref or main_ref.split()[0] != sha:
+        print("Approval superseded by a newer main; waiting for its approval", flush=True)
+        return
+    directory = PRIVATE / "releases" / approval
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(get(f"{RAW}/{sha}/{name}"))
+    (directory / "compose.approved.yaml").write_text(json.dumps(overlay(manifest)))
+    # Never keep an old success acknowledgement while changing containers.
+    attempted.write_text(approval)
+    STATUS.unlink(missing_ok=True)
+    env = dict(os.environ, EFT_ENV_FILE=ENV_FILE, COMPOSE_PROJECT_NAME="andesatiende")
+    subprocess.run(["bash", "scripts/eft/deploy.sh", "ghcr.io/sangsterprime", f"sha-{sha[:7]}"],
+                   cwd=directory, env=env, check=True, timeout=300)
+    verify_images(manifest)
+    status = {"commit": sha, "approval": approval, "run_id": manifest["run_id"],
+              "run_attempt": manifest["run_attempt"]}
+    write_status(status)
+    try:
+        if json.loads(get("http://127.0.0.1:8080/deploy-status.json")) != status:
+            raise RuntimeError("Gateway did not serve the current acknowledgement")
+    except Exception:
         STATUS.unlink(missing_ok=True)
-        env = dict(os.environ, EFT_ENV_FILE=ENV_FILE, COMPOSE_PROJECT_NAME="andesatiende")
-        subprocess.run(["bash", "scripts/eft/deploy.sh", "ghcr.io/sangsterprime", f"sha-{sha[:7]}"],
-                       cwd=directory, env=env, check=True, timeout=300)
-        verify_images(manifest)
-        status = {"commit": sha, "approval": approval, "run_id": manifest["run_id"],
-                  "run_attempt": manifest["run_attempt"]}
-        write_status(status)
-        try:
-            if json.loads(get("http://127.0.0.1:8080/deploy-status.json")) != status:
-                raise RuntimeError("Gateway did not serve the current acknowledgement")
-        except Exception:
-            STATUS.unlink(missing_ok=True)
-            raise
-        print(f"Deployed and verified {sha}", flush=True)
+        raise
+    print(f"Deployed and verified {sha}", flush=True)
 
 
 def main():

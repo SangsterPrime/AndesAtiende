@@ -22,7 +22,7 @@ export default function App() {
     <div className="app-shell">
       <a className="skip-link" href="#mensaje">Ir al chat</a>
       <header className="site-header">
-        <a className="brand" href="/" aria-label="AndesAtiende, inicio"><span className="brand-mark" aria-hidden="true">A<span /></span><span>andes<span className="brand-accent">atiende</span><span className="brand-period">.</span></span></a>
+        <a className="brand" href="/" aria-label="AndesAtiende, inicio"><img className="brand-mark" src="/andesatiende.svg" alt="" width={40} height={40} /><span>andes<span className="brand-accent">atiende</span><span className="brand-period">.</span></span></a>
         <div className="header-caption"><span className="tiny-dot" /> TECNOLOGÍA QUE TE ACERCA</div>
         <a className="header-link" href="/metricas">Métricas</a>
         <a className="header-link" href="#alcance">Sobre esta demo <Icon name="arrow" size={15} /></a>

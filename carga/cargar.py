@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS respuestas_llm (
     completada TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS respuestas_llm_pendientes ON respuestas_llm(creada) WHERE estado='pendiente';
+ALTER TABLE predicciones ADD COLUMN IF NOT EXISTS solicitada TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_predicciones_fecha ON predicciones (fecha DESC);
 '''
 

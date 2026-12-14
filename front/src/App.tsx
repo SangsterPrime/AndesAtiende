@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Metricas } from './components/Metricas'
 import { Chat } from './components/Chat'
 import { Icon } from './components/Icon'
 import { Orb } from './components/Orb'
@@ -14,6 +15,7 @@ export default function App() {
     window.addEventListener('offline', disconnected)
     return () => { window.removeEventListener('online', connected); window.removeEventListener('offline', disconnected) }
   }, [])
+  if (window.location.pathname.replace(/\/$/, '') === '/metricas') return <Metricas />
   const effectivePhase = online ? phase : 'offline'
 
   return (
@@ -22,6 +24,7 @@ export default function App() {
       <header className="site-header">
         <a className="brand" href="/" aria-label="AndesAtiende, inicio"><span className="brand-mark" aria-hidden="true">A<span /></span><span>andes<span className="brand-accent">atiende</span><span className="brand-period">.</span></span></a>
         <div className="header-caption"><span className="tiny-dot" /> TECNOLOGÍA QUE TE ACERCA</div>
+        <a className="header-link" href="/metricas">Métricas</a>
         <a className="header-link" href="#alcance">Sobre esta demo <Icon name="arrow" size={15} /></a>
       </header>
       <main className="main-layout">

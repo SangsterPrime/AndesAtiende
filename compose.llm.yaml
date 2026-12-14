@@ -14,6 +14,9 @@ services:
   dominio:
     environment:
       EP3_LLM_ENABLED: "1"
+      EFT_METRICAS: "1"
+      MODEL_TRAINED_AT: ${MODEL_TRAINED_AT:-}
+      SAGEMAKER_ENDPOINT_NAME: ${SAGEMAKER_ENDPOINT_NAME:-}
   rabbitmq:
     image: rabbitmq:4-alpine
     environment:
@@ -37,6 +40,7 @@ services:
     environment:
       DATABASE_URL: postgresql://andes:andes_local_demo@db:5432/andesdb
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:?Configura NVIDIA_API_KEY}
+      EFT_METRICAS: "1"
       NVIDIA_MODEL: ${NVIDIA_MODEL:?Configura el modelo del curso}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Configura la contraseña de RabbitMQ}
     depends_on:

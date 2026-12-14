@@ -8,6 +8,9 @@ from psycopg import sql
 DATABASE_URL=os.getenv('DATABASE_URL','postgresql://andes:andes_local_demo@db:5432/andesdb')
 DIR=Path('/app/datos')
 DDL='''
+CREATE TABLE IF NOT EXISTS trafico_api (fecha TIMESTAMPTZ NOT NULL DEFAULT now(), ruta TEXT NOT NULL, codigo INTEGER NOT NULL, milisegundos DOUBLE PRECISION NOT NULL);
+CREATE INDEX IF NOT EXISTS trafico_api_fecha ON trafico_api(fecha);
+CREATE TABLE IF NOT EXISTS estado_servicio (servicio TEXT PRIMARY KEY, estado TEXT NOT NULL, fecha TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS clientes (cliente_id TEXT PRIMARY KEY, plan TEXT, tipo_servicio TEXT, region TEXT, segmento TEXT);
 CREATE TABLE IF NOT EXISTS tickets (ticket_id TEXT PRIMARY KEY, cliente_id TEXT REFERENCES clientes(cliente_id), categoria TEXT, texto_consulta TEXT, fecha_apertura TEXT, fecha_cierre TEXT);
 CREATE TABLE IF NOT EXISTS conversaciones (conversacion_id TEXT PRIMARY KEY, cliente_id TEXT REFERENCES clientes(cliente_id), canal TEXT, intencion TEXT);

@@ -39,8 +39,8 @@ def generate(intent, key, model, sleep):
                 'temperature': 0, 'stream': False,
                 **({'chat_template_kwargs': {'enable_thinking': False}} if model in DIRECT_MODELS else {}),
                 'messages': [
-                    {'role': 'system', 'content': 'Da directamente al cliente una orientación breve en español. '
-                                                  'Incluye los pasos concretos que permita la FAQ, sin título ni código de artículo. '
+                    {'role': 'system', 'content': 'Responde en español en máximo dos frases, sin listas, con menos de 45 palabras. '
+                                                  'Usa solo los hechos y pasos de la FAQ, sin título ni código de artículo. '
                                                   'No inventes datos de cuenta ni afirmes haber ejecutado acciones.'},
                     {'role': 'user', 'content': f'Consulta: {message}\nFAQ: {answer}'},
                 ],
@@ -50,7 +50,10 @@ def generate(intent, key, model, sleep):
             sleep(2 ** attempt)
             continue
         response.raise_for_status()
-        content = response.json()['choices'][0]['message']['content'].strip()
+        choice = response.json()['choices'][0]
+        if choice.get('finish_reason') == 'length':
+            raise ValueError('NVIDIA devolvió una orientación truncada')
+        content = choice['message']['content'].strip()
         if not content or re.fullmatch(r'(?:art[ií]culo\s*[:#-]?\s*)?FQ[0-9]+[.!]?', content, re.IGNORECASE):
             raise ValueError('NVIDIA no devolvió una orientación')
         return content[:2000]

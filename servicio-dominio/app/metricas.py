@@ -39,11 +39,24 @@ def informe(db):
         SELECT h.hora,count(p.prediccion_id) FROM h LEFT JOIN predicciones p
           ON p.fecha>=h.hora AND p.fecha<h.hora+interval '1 hour' GROUP BY h.hora ORDER BY h.hora
     """).fetchall()
-    total, errores, p50, p95 = db.execute("""
+    total, errores, cliente, servidor, muestras, p50, p95 = db.execute("""
         SELECT count(*),count(*) FILTER (WHERE codigo>=400),
-               percentile_cont(.50) WITHIN GROUP (ORDER BY milisegundos) FILTER (WHERE ruta='/predict'),
-               percentile_cont(.95) WITHIN GROUP (ORDER BY milisegundos) FILTER (WHERE ruta='/predict')
+               count(*) FILTER (WHERE codigo>=400 AND codigo<500),
+               count(*) FILTER (WHERE codigo>=500),
+               count(*) FILTER (WHERE ruta='/predict' AND codigo>=200 AND codigo<300),
+               percentile_cont(.50) WITHIN GROUP (ORDER BY milisegundos) FILTER (WHERE ruta='/predict' AND codigo>=200 AND codigo<300),
+               percentile_cont(.95) WITHIN GROUP (ORDER BY milisegundos) FILTER (WHERE ruta='/predict' AND codigo>=200 AND codigo<300)
         FROM trafico_api WHERE fecha>=now()-interval '24 hours'
+    """).fetchone()
+    llm_n, llm_p50, llm_p95 = db.execute("""
+        SELECT count(*), percentile_cont(.50) WITHIN GROUP (ORDER BY ms),
+               percentile_cont(.95) WITHIN GROUP (ORDER BY ms)
+        FROM (
+          SELECT extract(epoch FROM (r.completada-p.solicitada))*1000 AS ms
+          FROM respuestas_llm r JOIN predicciones p USING (prediccion_id)
+          WHERE r.estado='lista' AND p.solicitada>=now()-interval '24 hours'
+            AND r.completada>=p.solicitada
+        ) AS mediciones
     """).fetchone()
     segmentos = db.execute("""
         SELECT p.resultado, count(*),count(*) FILTER (WHERE p.derivada),
@@ -56,8 +69,11 @@ def informe(db):
     modelo = db.execute("SELECT version_modelo FROM predicciones ORDER BY fecha DESC LIMIT 1").fetchone()
     return {
         'predicciones_por_hora': [{'hora': h, 'total': cant} for h, cant in horas],
-        'disponibilidad': dependencias(db), 'latencia_predict_ms': {'p50': p50, 'p95': p95},
+        'disponibilidad': dependencias(db), 'latencia_predict_ms': {'p50': p50, 'p95': p95, 'muestras': muestras},
+        'latencia_llm_servidor_ms': {'p50': llm_p50, 'p95': llm_p95, 'muestras': llm_n},
         'solicitudes': total, 'tasa_errores': errores / total if total else None,
+        'tasa_errores_cliente': cliente / total if total else None,
+        'tasa_errores_servidor': servidor / total if total else None,
         'modelo': {'ultima_version_observada': modelo[0] if modelo else None,
                    'fecha_entrenamiento': os.getenv('MODEL_TRAINED_AT') or None,
                    'endpoint': os.getenv('SAGEMAKER_ENDPOINT_NAME') or None},

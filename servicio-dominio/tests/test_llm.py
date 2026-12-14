@@ -109,3 +109,12 @@ def test_nemotron_usa_respuesta_directa_no_streaming(model):
         assert payload['stream'] is False
         assert payload['chat_template_kwargs'] == {'enable_thinking': False}
         assert payload['messages'][1]['content'].startswith('Consulta: Mi conexión a internet falla.')
+
+
+def test_nvidia_rechaza_respuesta_truncada():
+    request = httpx.Request('POST', 'https://integrate.api.nvidia.com')
+    with patch.object(llm.httpx, 'post', return_value=httpx.Response(
+        200, request=request, json={'choices': [{'finish_reason': 'length', 'message': {'content': 'Reinicia y compr'}}]},
+    )):
+        with pytest.raises(ValueError, match='truncada'):
+            llm.generate('falla_conexion', 'test', 'test', Mock())

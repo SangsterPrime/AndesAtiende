@@ -31,6 +31,12 @@ def test_postgresql_ventanas_y_degradacion():
         assert sum(h['total'] for h in r['predicciones_por_hora']) == 1
         assert r['caso']['tasa_degradada'] == 1
         assert r['tasa_errores'] == .5
-        assert r['latencia_predict_ms'] == {'p50': 20, 'p95': 29}
+        assert r['latencia_predict_ms'] == {'p50': 10, 'p95': 10, 'muestras': 1}
+        assert r['tasa_errores_cliente'] == .5
+        assert r['tasa_errores_servidor'] == 0
+        assert r['latencia_llm_servidor_ms'] == {'p50': None, 'p95': None, 'muestras': 0}
+        db.execute("UPDATE predicciones SET solicitada=now()-interval '2 seconds'")
+        db.execute("UPDATE respuestas_llm SET estado='lista', completada=now()")
+        assert metricas.informe(db)['latencia_llm_servidor_ms'] == {'p50': 2000, 'p95': 2000, 'muestras': 1}
         assert r['disponibilidad']['inferencia'] == 'disponible'
         db.rollback()

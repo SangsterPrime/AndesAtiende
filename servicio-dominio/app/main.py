@@ -118,6 +118,7 @@ def health():
 @app.post('/chat',dependencies=[Security(autenticar)])
 @app.post('/predict',dependencies=[Security(autenticar)])
 async def chat(payload:Mensaje,request:Request):
+    solicitada=datetime.now(timezone.utc)
     inicio=perf_counter()
     mensaje=minimiza_pii(payload.mensaje.strip())
     # El gateway se encarga de elegir una réplica y del failover HTTP.
@@ -147,8 +148,8 @@ async def chat(payload:Mensaje,request:Request):
         estado_llm = 'pendiente' if intent in FAQ and not derivar else 'degradada'
     try:
         with psycopg.connect(DATABASE_URL,connect_timeout=3) as db:
-            db.execute('INSERT INTO predicciones (prediccion_id, entrada, resultado, confianza, version_modelo, fecha, derivada) VALUES (%s,%s,%s,%s,%s,%s,%s)',
-               (prediccion_id,mensaje,intent,confianza,inferencia.version_modelo,datetime.now(timezone.utc),derivar))
+            db.execute('INSERT INTO predicciones (prediccion_id, entrada, resultado, confianza, version_modelo, fecha, derivada, solicitada) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)',
+               (prediccion_id,mensaje,intent,confianza,inferencia.version_modelo,datetime.now(timezone.utc),derivar,solicitada))
             if os.getenv('EFT_METRICAS') == '1':
                 metricas.observar(db, 'inferencia', 'disponible')
             if estado_llm:

@@ -9,9 +9,10 @@ describe('observatorio de métricas', () => {
     const data = {
       caso: { conversaciones: 17, tasa_derivacion: .25, tasa_degradada: 0, intenciones: { falla_conexion: 17 } },
       disponibilidad: { bd: 'disponible', cola: 'disponible', llm: 'error', inferencia: 'sin muestra reciente' },
-      latencia_predict_ms: { p50: null, p95: null },
+      latencia_predict_ms: { p50: null, p95: null, muestras: 0 },
+      latencia_llm_servidor_ms: { p50: 500, p95: 900, muestras: 2 },
       predicciones_por_hora: Array.from({ length: 24 }, (_, i) => ({ hora: new Date(Date.UTC(2026, 11, 14, i)).toISOString(), total: i === 0 ? 17 : 0 })),
-      solicitudes: 23, tasa_errores: .1,
+      solicitudes: 23, tasa_errores: .1, tasa_errores_cliente: .1, tasa_errores_servidor: 0,
       modelo: { ultima_version_observada: 'ep3-test', fecha_entrenamiento: null, endpoint: 'test-endpoint' },
     }
     const fetchMock = vi.fn().mockResolvedValue(Response.json(data))
@@ -25,6 +26,7 @@ describe('observatorio de métricas', () => {
     expect(screen.getAllByText('Sin muestras')).toHaveLength(2)
     expect(screen.getByText('error', { exact: true })).toBeTruthy()
     expect(screen.getByText('ep3-test')).toBeTruthy()
+    expect(screen.getByText('900.0 ms')).toBeTruthy()
     expect(screen.getByText('Sin fecha verificada')).toBeTruthy()
   })
 

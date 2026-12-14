@@ -60,7 +60,7 @@ describe('contrato POST /api/chat', () => {
     }))
     vi.stubGlobal('fetch', fetchMock)
     const result = expect(sendChat('Consulta')).rejects.toMatchObject({ kind: 'timeout' })
-    await vi.advanceTimersByTimeAsync(12_001)
+    await vi.advanceTimersByTimeAsync(45_001)
     await result
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
